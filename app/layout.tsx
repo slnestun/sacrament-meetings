@@ -14,9 +14,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
+  ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000');
+
 export const metadata: Metadata = {
-  title: "Sacrament Meeting Planner",
-  description: "Plan and review sacrament meeting agendas.",
+  title: {
+    default: 'Sacrament Meeting Planner',
+    template: '%s | Sacrament Meeting Planner',
+  },
+  description: 'Plan and review Riverside Ward sacrament meeting agendas.',
+  metadataBase: new URL(siteUrl),
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,9 +1,15 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { MeetingSearch } from '@/components/MeetingSearch';
 import MeetingCard from '@/components/MeetingCard';
 import { Pagination } from '@/components/Pagination';
 import { getMeetings, getMeetingsTotalPages } from '@/lib/meetings-db';
+
+export const metadata: Metadata = {
+  title: 'Meetings',
+  description: 'Browse Riverside Ward sacrament meeting programs and schedules.',
+};
 
 export default async function MeetingsPage(props: {
   searchParams: Promise<{ query?: string; page?: string }>;
