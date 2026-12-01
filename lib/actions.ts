@@ -2,11 +2,18 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { AuthError } from 'next-auth';
 import { z } from 'zod';
+import { auth, signIn } from '@/auth';
 import { addMeeting, deleteMeeting as removeMeeting, updateMeeting as saveMeeting } from './meetings-db';
 import type { SacramentMeeting } from './types';
 
 export type MeetingFormState = { message: string; errors?: Record<string, string[]> };
+
+async function requireAdministrator() {
+  const session = await auth();
+  if (!session?.user) throw new Error('Not authenticated');
+}
 
 const MeetingFormSchema = z.object({
   date: z.string().date('Choose a valid meeting date.'),
@@ -31,6 +38,7 @@ function toMeeting(data: z.infer<typeof MeetingFormSchema>): Omit<SacramentMeeti
 }
 
 export async function createMeeting(_prevState: MeetingFormState, formData: FormData): Promise<MeetingFormState> {
+  await requireAdministrator();
   const parsed = MeetingFormSchema.safeParse({ ...Object.fromEntries(formData), stakeBusiness: formData.get('stakeBusiness') === 'on' });
   if (!parsed.success) return { message: 'Please correct the highlighted fields.', errors: z.flattenError(parsed.error).fieldErrors };
   const data = parsed.data;
@@ -41,6 +49,7 @@ export async function createMeeting(_prevState: MeetingFormState, formData: Form
 }
 
 export async function updateMeeting(id: number, _prevState: MeetingFormState, formData: FormData): Promise<MeetingFormState> {
+  await requireAdministrator();
   const parsed = MeetingFormSchema.safeParse({ ...Object.fromEntries(formData), stakeBusiness: formData.get('stakeBusiness') === 'on' });
   if (!parsed.success) return { message: 'Please correct the highlighted fields.', errors: z.flattenError(parsed.error).fieldErrors };
   try { await saveMeeting(id, toMeeting(parsed.data)); } catch (error) { console.error(error); throw new Error('Unable to update the meeting. Please try again.'); }
@@ -49,7 +58,22 @@ export async function updateMeeting(id: number, _prevState: MeetingFormState, fo
 }
 
 export async function deleteMeeting(id: number) {
+  await requireAdministrator();
   try { await removeMeeting(id); } catch (error) { console.error(error); throw new Error('Unable to delete the meeting. Please try again.'); }
   revalidatePath('/meetings');
   redirect('/meetings');
 }
+
+export async function authenticate(_prevState: string | undefined, formData: FormData) {
+  try {
+    await signIn('credentials', formData);
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return error.type === 'CredentialsSignin'
+        ? 'Invalid email or password.'
+        : 'Unable to sign in. Please try again.';
+    }
+    throw error;
+  }
+}
+
